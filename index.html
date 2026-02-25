@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NBFCSmart Decision Engine</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --primary: #1e40af; --secondary: #3b82f6; --success: #10b981;
+            --warning: #f59e0b; --danger: #ef4444; --dark: #1e293b;
+            --light: #f8fafc; --gray: #64748b; --border: #e2e8f0;
+        }
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: #f1f5f9; color: var(--dark); line-height: 1.6;
+        }
+        .app-container { display: grid; grid-template-columns: 260px 1fr; min-height: 100vh; }
+        .sidebar {
+            background: var(--dark); color: white; padding: 1.5rem;
+            position: fixed; height: 100vh; width: 260px; overflow-y: auto;
+        }
+        .logo { font-size: 1.5rem; font-weight: bold; margin-bottom: 2rem; display: flex; align-items: center; gap: 0.5rem; }
+        .logo-icon {
+            width: 40px; height: 40px; background: linear-gradient(135deg, var(--secondary), var(--primary));
+            border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 1.2rem;
+        }
+        .nav-section { margin-bottom: 1.5rem; }
+        .nav-title { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--gray); margin-bottom: 0.5rem; }
+        .nav-item {
+            padding: 0.75rem 1rem; border-radius: 8px; cursor: pointer;
+            transition: all 0.3s; display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.25rem;
+        }
+        .nav-item:hover, .nav-item.active { background: rgba(255,255,255,0.1); }
+        .nav-item.active { background: var(--primary); }
+        .main-content { margin-left: 260px; padding: 2rem; }
+        .header {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 2rem; padding-bottom: 1rem; border-bottom: 1px solid var(--border);
+        }
+        .page-title h1 { font-size: 1.875rem; margin-bottom: 0.25rem; }
+        .page-title p { color: var(--gray); }
+        .user-menu { display: flex; align-items: center; gap: 1rem; }
+        .notification-btn {
+            position: relative; background: white; border: 1px solid var(--border);
+            width: 40px; height: 40px; border-radius: 8px; cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .badge {
+            position: absolute; top: -2px; right: -2px; background: var(--danger);
+            color: white; font-size: 0.75rem; width: 18px; height: 18px;
+            border-radius: 50%; display: flex; align-items: center; justify-content: center;
+        }
+        .stats-grid {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 1.5rem; margin-bottom: 2rem;
+        }
+        .stat-card {
+            background: white; padding: 1.5rem; border-radius: 12px;
+            border: 1px solid var(--border); box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        .stat-header { display: flex; justify-content: space-between; align-items: start; margin-bottom: 1rem; }
+        .stat-title { color: var(--gray); font-size: 0.875rem; font-weight: 500; }
+        .stat-icon {
+            width: 40px; height: 40px; border-radius: 8px;
+            display: flex; align-items: center; justify-content: center; font-size: 1.25rem;
+        }
+        .stat-icon.blue { background: #dbeafe; }
+        .stat-icon.green { background: #d1fae5; }
+        .stat-icon.orange { background: #fed7aa; }
+        .stat-icon.red { background: #fee2e2; }
+        .stat-value { font-size: 1.875rem; font-weight: bold; margin-bottom: 0.25rem; }
+        .stat-change { font-size: 0.875rem; display: flex; align-items: center; gap: 0.25rem; }
+        .stat-change.positive { color: var(--success); }
+        .stat-change.negative { color: var(--danger); }
+        .content-grid { display: grid; grid-template-columns: 1fr 400px; gap: 1.5rem; }
+        .panel { background: white; border-radius: 12px; border: 1px solid var(--border); overflow: hidden; }
+        .panel-header {
+            padding: 1.25rem; border-bottom: 1px solid var(--border);
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .panel-title { font-size: 1.125rem; font-weight: 600; }
+        .panel-body { padding: 1.25rem; }
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
+        .form-group { margin-bottom: 1rem; }
+        .form-group.full-width { grid-column: 1 / -1; }
+        label { display: block; font-size: 0.875rem; font-weight: 500; margin-bottom: 0.5rem; color: var(--dark); }
+        input, select, textarea {
+            width: 100%; padding: 0.625rem 0.875rem; border: 1px solid var(--border);
+            border-radius: 8px; font-size: 0.875rem; transition: all 0.3s;
+        }
+        input:focus, select:focus, textarea:focus {
+            outline: none; border-color: var(--secondary);
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        }
+        .input-group { position: relative; }
+        .input-prefix { position: absolute; left: 0.875rem; top: 50%; transform: translateY(-50%); color: var(--gray); }
+        .input-group input { padding-left: 2.5rem; }
+        .decision-result {
+            background: linear-gradient(135deg, #f0f9ff, #e0f2fe); border: 2px solid var(--secondary);
+            border-radius: 12px; padding: 1.5rem; text-align: center; margin-top: 1.5rem; display: none;
+        }
+        .decision-result.show { display: block; animation: slideIn 0.5s ease; }
+        @keyframes slideIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+        .decision-icon { font-size: 3rem; margin-bottom: 1rem; }
+        .decision-title { font-size: 1.5rem; font-weight: bold; margin-bottom: 0.5rem; }
+        .decision-amount { font-size: 2rem; color: var(--primary); font-weight: bold; margin: 1rem 0; }
+        .risk-meter { margin: 1.5rem 0; }
+        .risk-bar { height: 8px; background: #e2e8f0; border-radius: 4px; overflow: hidden; margin-top: 0.5rem; }
+        .risk-fill { height: 100%; border-radius: 4px; transition: width 1s ease; }
+        .risk-fill.low { background: var(--success); }
+        .risk-fill.medium { background: var(--warning); }
+        .risk-fill.high { background: var(--danger); }
+        .factors-list { text-align: left; margin-top: 1rem; }
+        .factor-item { display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0; font-size: 0.875rem; border-bottom: 1px solid rgba(0,0,0,0.05); }
+        .application-list { max-height: 600px; overflow-y: auto; }
+        .app-item { padding: 1rem; border-bottom: 1px solid var(--border); cursor: pointer; transition: background 0.2s; }
+        .app-item:hover { background: #f8fafc; }
+        .app-header { display: flex; justify-content: space-between; align-items: start; margin-bottom: 0.5rem; }
+        .app-name { font-weight: 600; color: var(--dark); }
+        .app-status { padding: 0.25rem 0.75rem; border-radius: 20px; font-size: 0.75rem; font-weight: 500; }
+        .status-approved { background: #d1fae5; color: #065f46; }
+        .status-rejected { background: #fee2e2; color: #991b1b; }
+        .status-pending { background: #fed7aa; color: #92400e; }
+        .status-review { background: #dbeafe; color: #1e40af; }
+        .app-details { font-size: 0.875rem; color: var(--gray); display: flex; gap: 1rem; }
+        .btn {
+            padding: 0.625rem 1.25rem; border: none; border-radius: 8px;
+            font-size: 0.875rem; font-weight: 500; cursor: pointer;
+            transition: all 0.3s; display: inline-flex; align-items: center; gap: 0.5rem;
+        }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-primary:hover { background: #1e3a8a; transform: translateY(-1px); box-shadow: 0 4px 12px rgba(30, 64, 175, 0.3); }
+        .btn-secondary { background: white; color: var(--dark); border: 1px solid var(--border); }
+        .btn-secondary:hover { background: #f8fafc; }
+        .btn-success { background: var(--success); color: white; }
+        .metric-row { display: flex; justify-content: space-between; padding: 0.75rem 0; border-bottom: 1px solid var(--border); }
+        .metric-label { color: var(--gray); font-size: 0.875rem; }
+        .metric-value { font-weight: 600; }
+        .progress-ring { width: 120px; height: 120px; margin: 1rem auto; }
+        .progress-ring-circle { transition: stroke-dashoffset 0.35s; transform: rotate(-90deg); transform-origin: 50% 50%; }
+        @media (max-width: 1200px) { .content-grid { grid-template-columns: 1fr; } }
+        @media (max-width: 768px) {
+            .app-container { grid-template-columns: 1fr; }
+            .sidebar { display: none; }
+            .main-content { margin-left: 0; }
+            .form-grid { grid-template-columns: 1fr; }
+        }
+        .loading { display: none; text-align: center; padding: 2rem; }
+        .loading.show { display: block; }
+        .spinner {
+            width: 40px; height: 40px; border: 4px solid #e2e8f0;
+            border-top-color: var(--primary); border-radius: 50%;
+            animation: spin 1s linear infinite; margin: 0 auto 1rem;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .insight-card {
+            background: #f0f9ff; border-left: 4px solid var(--secondary);
+            padding: 1rem; border-radius: 0 8px 8px 0; margin-bottom: 1rem;
+        }
+        .insight-title { font-weight: 600; color: var(--primary); margin-bottom: 0.25rem; display: flex; align-items: center; gap: 0.5rem; }
+        .insight-text { font-size: 0.875rem; color: var(--gray); }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <aside class="sidebar">
+            <div class="logo">
+                <div class="logo-icon">🎯</div>
+                <span>NBFCSmart</span>
+            </div>
+            <div class="nav-section">
+                <div class="nav-title">Main</div>
+                <div class="nav-item active" onclick="showSection('dashboard')"><span>📊</span> Dashboard</div>
+                <div class="nav-item" onclick="showSection('new-application')"><span>📝</span> New Application</div>
+                <div class="nav-item" onclick="showSection('queue')"><span>⏳</span> Decision Queue</div>
+            </div>
+            <div class="nav-section">
+                <div class="nav-title">Analytics</div>
+                <div class="nav-item" onclick="showSection('performance')"><span>📈</span> Model Performance</div>
+                <div class="nav-item" onclick="showSection('reports')"><span>📄</span> Reports</div>
+            </div>
+            <div class="nav-section">
+                <div class="nav-title">Settings</div>
+                <div class="nav-item" onclick="showSection('rules')"><span>⚙️</span> Decision Rules</div>
+                <div class="nav-item" onclick="showSection('users')"><span>👥</span> Users</div>
+            </div>
+            <div style="margin-top: auto; padding-top: 2rem; border-top: 1px solid rgba(255,255,255,0.1);">
+                <div class="nav-item"><span>👤</span> Credit Manager<br><small style="color: var(--gray); margin-left: 1.75rem;">Haridwar Branch</small></div>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <div class="header">
+                <div class="page-title">
+                    <h1>Decision Engine Dashboard</h1>
+                    <p>AI-powered credit assessment and automated decisioning</p>
+                </div>
+                <div class="user-menu">
+                    <button class="notification-btn">🔔<span class="badge">3</span></button>
+                    <button class="btn btn-primary" onclick="scrollToApplication()"><span>+</span> New Application</button>
+                </div>
+            </div>
+
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-header">
+                        <div>
+                            <div class="stat-title">Total Applications</div>
+                            <div class="stat-value">1,284</div>
+                            <div class="stat-change positive"><span>↑</span> 12.5% vs last month</div>
+                        </div>
+                        <div class="stat-icon blue">📋</div>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-header">
+                        <div>
+                            <div class="stat-title">Auto-Approval Rate</div>
+                            <div class="stat-value">68.4%</div>
+                            <div class="stat-change positive"><span>↑</span> 5.2% vs last month</div>
+                        </div>
+                        <div class="stat-icon green">✅</div>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-header">
+                        <div>
+                            <div class="stat-title">Avg Decision Time</div>
+                            <div class="stat-value">4.2 min</div>
+                            <div class="stat-change positive"><span>↓</span> 1.8 min faster</div>
+                        </div>
+                        <div class="stat-icon orange">⚡</div>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-header">
+                        <div>
+                            <div class="stat-title">NPA Prediction</div>
+                            <div class="stat-value">2.1%</div>
+                            <div class="stat-change positive"><span>↓</span> 0.8% vs traditional</div>
+                        </div>
+                        <div class="stat-icon red">🛡️</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="content-grid">
+                <div class="panel" id="applicationPanel">
+                    <div class="panel-header">
+                        <div class="panel-title">New Credit Application</div>
+                        <button class="btn btn-secondary" onclick="resetForm()">Reset</button>
+                    </div>
+                    <div class="panel-body">
+                        <form id="creditForm" onsubmit="processApplication(event)">
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label>Applicant Name</label>
+                                    <input type="text" id="applicantName" required placeholder="Full name as per PAN">
+                                </div>
+                                <div class="form-group">
+                                    <label>PAN Number</label>
+                                    <input type="text" id="panNumber" required placeholder="ABCDE1234F" pattern="[A-Z]{5}[0-9]{4}[A-Z]{1}">
+                                </div>
+                                <div class="form-group">
+                                    <label>Loan Type</label>
+                                    <select id="loanType" required onchange="updateLoanParams()">
+                                        <option value="">Select Type</option>
+                                        <option value="personal">Personal Loan</option>
+                                        <option value="business">Business Loan</option>
+                                        <option value="home">Home Loan</option>
+                                        <option value="vehicle">Vehicle Loan</option>
+                                        <option value="gold">Gold Loan</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label>Requested Amount</label>
+                                    <div class="input-group">
+                                        <span class="input-prefix">₹</span>
+                                        <input type="number" id="loanAmount" required min="50000" max="50000000" placeholder="5,00,000">
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label>Tenure (Months)</label>
+                                    <select id="tenure" required>
+                                        <option value="12">12 months</option>
+                                        <option value="24">24 months</option>
+                                        <option value="36" selected>36 months</option>
+                                        <option value="48">48 months</option>
+                                        <option value="60">60 months</option>
+                                        <option value="84">84 months</option>
+                                        <option value="120">120 months</option>
+                                        <option value="180">180 months</option>
+                                        <option value="240">240 months</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label>Monthly Income</label>
+                                    <div class="input-group">
+                                        <span class="input-prefix">₹</span>
+                                        <input type="number" id="monthlyIncome" required min="15000" placeholder="50,000">
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label>Employment Type</label>
+                                    <select id="employmentType" required>
+                                        <option value="salaried">Salaried</option>
+                                        <option value="self-employed">Self Employed</option>
+                                        <option value="business">Business Owner</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label>Current EMIs (if any)</label>
+                                    <div class="input-group">
+                                        <span class="input-prefix">₹</span>
+                                        <input type="number" id="currentEmi" value="0" min="0" placeholder="0">
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label>CIBIL Score</label>
+                                    <input type="number" id="cibilScore" required min="300" max="900" placeholder="750" onchange="validateCibil()">
+                                    <small style="color: var(--gray); font-size: 0.75rem;">Will be auto-fetched if available</small>
+                                </div>
+                                <div class="form-group">
+                                    <label>Years in Current Job/Business</label>
+                                    <input type="number" id="jobStability" required min="0" max="50" step="0.5" placeholder="3">
+                                </div>
+                                <div class="form-group full-width">
+                                    <label>Existing Relationship with NBFC</label>
+                                    <select id="existingCustomer">
+                                        <option value="new">New Customer</option>
+                                        <option value="existing-good">Existing - Good Track Record</option>
+                                        <option value="existing-average">Existing - Average Track Record</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="insight-card" style="margin-top: 1rem;">
+                                <div class="insight-title"><span>🤖</span> AI Pre-Assessment</div>
+                                <div class="insight-text" id="preAssessment">Fill in details to see real-time eligibility indicators</div>
+                            </div>
+
+                            <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 1.5rem; padding: 0.875rem;">
+                                <span>🚀</span> Process Application
+                            </button>
+                        </form>
+
+                        <div class="loading" id="loadingState">
+                            <div class="spinner"></div>
+                            <p>Analyzing credit profile...</p>
+                            <p style="font-size: 0.875rem; color: var(--gray);">Running ML models on 47 risk parameters</p>
+                        </div>
+
+                        <div class="decision-result" id="decisionResult">
+                            <div class="decision-icon" id="decisionIcon">✅</div>
+                            <div class="decision-title" id="decisionTitle">Approved</div>
+                            <div class="decision-amount" id="decisionAmount">₹5,00,000</div>
+                            
+                            <div class="risk-meter">
+                                <div style="display: flex; justify-content: space-between; font-size: 0.875rem; margin-bottom: 0.25rem;">
+                                    <span>Risk Score</span>
+                                    <span id="riskScoreText">Low Risk (23/100)</span>
+                                </div>
+                                <div class="risk-bar">
+                                    <div class="risk-fill low" id="riskBar" style="width: 23%"></div>
+                                </div>
+                            </div>
+
+                            <div class="factors-list" id="factorsList"></div>
+
+                            <div style="margin-top: 1.5rem; display: flex; gap: 0.75rem;">
+                                <button class="btn btn-success" style="flex: 1;" onclick="finalizeDecision('approve')">Accept & Proceed</button>
+                                <button class="btn btn-secondary" style="flex: 1;" onclick="requestReview()">Request Manual Review</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="panel" style="margin-bottom: 1.5rem;">
+                        <div class="panel-header">
+                            <div class="panel-title">Recent Decisions</div>
+                            <button class="btn btn-secondary" style="font-size: 0.75rem;">View All</button>
+                        </div>
+                        <div class="application-list" id="recentApps"></div>
+                    </div>
+
+                    <div class="panel">
+                        <div class="panel-header"><div class="panel-title">Model Performance</div></div>
+                        <div class="panel-body">
+                            <div style="text-align: center; margin-bottom: 1rem;">
+                                <svg class="progress-ring" width="120" height="120">
+                                    <circle class="progress-ring-circle" stroke="#e2e8f0" stroke-width="8" fill="transparent" r="52" cx="60" cy="60"/>
+                                    <circle class="progress-ring-circle" stroke="#10b981" stroke-width="8" fill="transparent" r="52" cx="60" cy="60" stroke-dasharray="326.72" stroke-dashoffset="32.67" stroke-linecap="round"/>
+                                </svg>
+                                <div style="font-size: 1.5rem; font-weight: bold; margin-top: -80px; margin-bottom: 40px;">90%</div>
+                                <div style="font-size: 0.875rem; color: var(--gray);">Model Accuracy</div>
+                            </div>
+
+                            <div class="metric-row"><span class="metric-label">Precision</span><span class="metric-value" style="color: var(--success);">94.2%</span></div>
+                            <div class="metric-row"><span class="metric-label">Recall</span><span class="metric-value" style="color: var(--success);">89.7%</span></div>
+                            <div class="metric-row"><span class="metric-label">F1 Score</span><span class="metric-value">91.9%</span></div>
+                            <div class="metric-row"><span class="metric-label">AUC-ROC</span><span class="metric-value">0.943</span></div>
+                            <div class="metric-row" style="border-bottom: none;"><span class="metric-label">Last Retrained</span><span class="metric-value" style="font-size: 0.875rem;">2 days ago</span></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const recentApplications = [
+            { id: 'APP001234', name: 'Rajesh Kumar', amount: 500000, status: 'approved', time: '2 min ago', risk: 'Low' },
+            { id: 'APP001233', name: 'Priya Sharma', amount: 1200000, status: 'review', time: '5 min ago', risk: 'Medium' },
+            { id: 'APP001232', name: 'Amit Patel', amount: 300000, status: 'rejected', time: '12 min ago', risk: 'High' },
+            { id: 'APP001231', name: 'Sunita Devi', amount: 800000, status: 'approved', time: '18 min ago', risk: 'Low' },
+            { id: 'APP001230', name: 'Vikram Singh', amount: 1500000, status: 'pending', time: '25 min ago', risk: 'Medium' }
+        ];
+
+        document.addEventListener('DOMContentLoaded', () => {
+            renderRecentApps();
+            setupRealTimeValidation();
+        });
+
+        function renderRecentApps() {
+            const container = document.getElementById('recentApps');
+            container.innerHTML = recentApplications.map(app => `
+                <div class="app-item" onclick="loadApplication('${app.id}')">
+                    <div class="app-header">
+                        <div>
+                            <div class="app-name">${app.name}</div>
+                            <div style="font-size: 0.75rem; color: var(--gray);">${app.id}</div>
+                        </div>
+                        <span class="app-status status-${app.status}">${app.status.toUpperCase()}</span>
+                    </div>
+                    <div class="app-details">
+                        <span>₹${(app.amount/100000).toFixed(1)}L</span>
+                        <span>•</span>
+                        <span>${app.time}</span>
+                        <span>•</span>
+                        <span style="color: ${app.risk === 'Low' ? 'var(--success)' : app.risk === 'Medium' ? 'var(--warning)' : 'var(--danger)'}">${app.risk} Risk</span>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function setupRealTimeValidation() {
+            const inputs = ['loanAmount', 'monthlyIncome', 'cibilScore', 'currentEmi'];
+            inputs.forEach(id => {
+                document.getElementById(id)?.addEventListener('input', updatePreAssessment);
+            });
+            document.getElementById('loanType')?.addEventListener('change', updatePreAssessment);
+        }
+
+        function updatePreAssessment() {
+            const income = parseFloat(document.getElementById('monthlyIncome')?.value) || 0;
+            const amount = parseFloat(document.getElementById('loanAmount')?.value) || 0;
+            const cibil = parseInt(document.getElementById('cibilScore')?.value) || 0;
+            const emi = parseFloat(document.getElementById('currentEmi')?.value) || 0;
+
+            if (!income || !amount) return;
+
+            const foir = ((emi + (amount * 0.02)) / income) * 100;
+            let message = '';
+            let icon = '⚠️';
+
+            if (cibil > 0 && cibil < 650) {
+                message = 'CIBIL score below 650 may require additional collateral';
+                icon = '⚠️';
+            } else if (foir > 60) {
+                message = FOIR at ${foir.toFixed(1)}% exceeds 60% threshold. Consider reducing loan amount.;
+                icon = '⚠️';
+            } else if (cibil >= 750 && foir < 40) {
+                message = 'Strong profile detected. Likely eligible for preferred rates.';
+                icon = '✅';
+            } else {
+                message = 'Profile looks standard. Proceed with application.';
+                icon = 'ℹ️';
+            }
+
+            document.getElementById('preAssessment').innerHTML = <strong>${icon} ${message}</strong>;
+        }
+
+        function processApplication(e) {
+            e.preventDefault();
+            document.getElementById('loadingState').classList.add('show');
+            document.getElementById('decisionResult').classList.remove('show');
+            
+            const formData = {
+                name: document.getElementById('applicantName').value,
+                pan: document.getElementById('panNumber').value,
+                type: document.getElementById('loanType').value,
+                amount: parseFloat(document.getElementById('loanAmount').value),
+                tenure: parseInt(document.getElementById('tenure').value),
+                income: parseFloat(document.getElementById('monthlyIncome').value),
+                employment: document.getElementById('employmentType').value,
+                currentEmi: parseFloat(document.getElementById('currentEmi').value) || 0,
+                cibil: parseInt(document.getElementById('cibilScore').value),
+                jobStability: parseFloat(document.getElementById('jobStability').value),
+                existing: document.getElementById('existingCustomer').value
+            };
+
+            setTimeout(() => {
+                const decision = calculateDecision(formData);
+                displayDecision(decision, formData);
+                document.getElementById('loadingState').classList.remove('show');
+            }, 2000);
+        }
+
+        function calculateDecision(data) {
+            let score = 0;
+            let factors = [];
+
+            if (data.cibil >= 800) score += 30;
+            else if (data.cibil >= 750) score += 25;
+            else if (data.cibil >= 700) score += 20;
+            else if (data.cibil >= 650) score += 15;
+            else score += Math.max(0, (data.cibil - 300) / 350 * 15);
+            
+            if (data.cibil < 700) factors.push({ icon: '⚠️', text: 'CIBIL score impacts risk pricing' });
+
+            const minIncome = data.type === 'personal' ? 25000 : data.type === 'home' ? 50000 : 40000;
+            if (data.income >= minIncome * 2) score += 25;
+            else if (data.income >= minIncome) score += 20;
+            else score += (data.income / minIncome) * 20;
+
+            if (data.jobStability >= 3) score += 5;
+            else factors.push({ icon: '⏱️', text: 'Limited employment history' });
+
+            const emiEstimate = data.amount * (0.018 + (data.tenure/1000));
+            const foir = ((data.currentEmi + emiEstimate) / data.income) * 100;
+            
+            if (foir <= 40) score += 25;
+            else if (foir <= 55) score += 20;
+            else if (foir <= 65) { score += 15; factors.push({ icon: '⚡', text: 'High FOIR ratio' }); }
+            else { score += 10; factors.push({ icon: '⚠️', text: 'FOIR exceeds preferred limit' }); }
+
+            if (data.existing === 'existing-good') { score += 10; factors.push({ icon: '⭐', text: 'Preferred customer bonus applied' }); }
+            else if (data.existing === 'existing-average') score += 5;
+
+            const typeRisk = { 'gold': 10, 'home': 9, 'vehicle': 8, 'personal': 6, 'business': 5 };
+            score += typeRisk[data.type] || 5;
+
+            const riskScore = 100 - score;
+            let decision, approvedAmount, interestRate;
+
+            if (riskScore <= 25) {
+                decision = 'approved';
+                approvedAmount = data.amount;
+                interestRate = data.cibil > 750 ? '10.5%' : '11.5%';
+            } else if (riskScore <= 45) {
+                decision = 'approved';
+                approvedAmount = Math.floor(data.amount * 0.8);
+                interestRate = '13.5%';
+                factors.push({ icon: '💡', text: 'Amount reduced based on risk assessment' });
+            } else if (riskScore <= 60) {
+                decision = 'review';
+                approvedAmount = 0;
+                interestRate = '-';
+                factors.push({ icon: '👤', text: 'Manual review recommended' });
+            } else {
+                decision = 'rejected';
+                approvedAmount = 0;
+                interestRate = '-';
+                factors.push({ icon: '🚫', text: 'Risk profile exceeds appetite' });
+            }
+
+            return { decision, riskScore: Math.round(riskScore), approvedAmount, interestRate, factors, foir: foir.toFixed(1) };
+        }
+
+        function displayDecision(decision, data) {
+            const resultDiv = document.getElementById('decisionResult');
+            const iconMap = { approved: '✅', review: '👤', rejected: '❌' };
+            const titleMap = { approved: 'Approved', review: 'Manual Review Required', rejected: 'Declined' };
+            
+            document.getElementById('decisionIcon').textContent = iconMap[decision.decision];
+            document.getElementById('decisionTitle').textContent = titleMap[decision.decision];
+            document.getElementById('decisionTitle').style.color = 
+                decision.decision === 'approved' ? 'var(--success)' : 
+                decision.decision === 'review' ? 'var(--warning)' : 'var(--danger)';
+            
+            document.getElementById('decisionAmount').textContent = 
+                decision.decision === 'approved' ? ₹${decision.approvedAmount.toLocaleString('en-IN')} : 
+                decision.decision === 'review' ? 'Under Review' : 'Not Approved';
+            
+            const riskFill = document.getElementById('riskBar');
+            riskFill.style.width = ${decision.riskScore}%;
+            riskFill.className = 'risk-fill ' + (decision.riskScore <= 25 ? 'low' : decision.riskScore <= 50 ? 'medium' : 'high');
+            
+            document.getElementById('riskScoreText').textContent = 
+                ${decision.riskScore <= 25 ? 'Low' : decision.riskScore <= 50 ? 'Medium' : 'High'} Risk (${decision.riskScore}/100);
+
+            const factorsHtml = decision.factors.map(f => 
+                <div class="factor-item"><span>${f.icon}</span> ${f.text}</div>
+            ).join('');
+            
+            document.getElementById('factorsList').innerHTML = `
+                <div style="font-weight: 600; margin-bottom: 0.5rem;">Key Factors:</div>
+                ${factorsHtml}
+                ${decision.decision === 'approved' ? <div class="factor-item"><span>💰</span> Interest Rate: ${decision.interestRate}</div> : ''}
+                <div class="factor-item"><span>📊</span> FOIR: ${decision.foir}%</div>
+            `;
+
+            resultDiv.classList.add('show');
+
+            if (decision.decision !== 'pending') {
+                recentApplications.unshift({
+                    id: 'APP' + String(Math.random()).slice(2, 8),
+                    name: data.name,
+                    amount: decision.approvedAmount || data.amount,
+                    status: decision.decision,
+                    time: 'Just now',
+                    risk: decision.riskScore <= 25 ? 'Low' : decision.riskScore <= 50 ? 'Medium' : 'High'
+                });
+                if (recentApplications.length > 5) recentApplications.pop();
+                renderRecentApps();
+            }
+        }
+
+        function finalizeDecision(action) {
+            if (action === 'approve') {
+                alert('Application approved! Sanction letter generated and sent to customer.');
+                resetForm();
+            }
+        }
+
+        function requestReview() {
+            alert('Application sent to senior credit manager for manual review.');
+            resetForm();
+        }
+
+        function resetForm() {
+            document.getElementById('creditForm').reset();
+            document.getElementById('decisionResult').classList.remove('show');
+            document.getElementById('preAssessment').textContent = 'Fill in details to see real-time eligibility indicators';
+        }
+
+        function scrollToApplication() {
+            document.getElementById('applicationPanel').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function showSection(section) {
+            document.querySelectorAll('.nav-item').forEach(item => item.classList.remove('active'));
+            event.target.closest('.nav-item').classList.add('active');
+        }
+
+        function validateCibil() {
+            const score = document.getElementById('cibilScore').value;
+            if (score && (score < 300 || score > 900)) {
+                alert('CIBIL score must be between 300 and 900');
+                document.getElementById('cibilScore').value = '';
+            }
+        }
+
+        function updateLoanParams() {
+            const type = document.getElementById('loanType').value;
+            const tenureSelect = document.getElementById('tenure');
+            const options = {
+                'personal': [12, 24, 36, 48, 60],
+                'business': [12, 24, 36, 48, 60],
+                'home': [84, 120, 180, 240],
+                'vehicle': [36, 48, 60, 84],
+                'gold': [6, 12, 24, 36]
+            };
+            
+            if (options[type]) {
+                tenureSelect.innerHTML = options[type].map(m => 
+                    <option value="${m}">${m} months</option>
+                ).join('');
+            }
+        }
+
+        function loadApplication(appId) {
+            alert(Loading application ${appId} details...);
+        }
+    </script>
+</body>
+</html>
